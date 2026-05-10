@@ -1,0 +1,2185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RSA &amp; ECDH, hand-cranked — the q is silent</title>
+<meta name="description" content="An interactive walkthrough of the two pillars of asymmetric cryptography. Watch RSA key generation, encryption, and signing built up from prime numbers, and see ECDH Diffie-Hellman emerge from clicking points on an elliptic curve.">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;0,9..144,800;1,9..144,400&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --ink:           #0d0d0e;
+    --paper:         #f1ece2;
+    --paper-soft:    #e8e1d3;
+    --paper-deep:    #ddd4be;
+    --rule:          #2a2a2c;
+    --accent:        #d2492a;
+    --accent-deep:   #a0341d;
+    --muted:         #6b6760;
+    --good:          #5a8a55;
+    --rsa:           #b85e3a;
+    --ecdh:          #4f7a8a;
+    --highlight:     #f7d8a5;
+    --alice:         #b85e3a;
+    --bob:           #4f7a8a;
+    --eve:           #6b6760;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; scroll-padding-top: 80px; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Fraunces', Georgia, serif;
+    font-weight: 400;
+    line-height: 1.6;
+    overflow-x: hidden;
+    background-image:
+      radial-gradient(circle at 25% 15%, rgba(13,13,14,0.025) 1px, transparent 1.5px),
+      radial-gradient(circle at 75% 80%, rgba(13,13,14,0.02) 1px, transparent 1.5px),
+      radial-gradient(circle at 50% 50%, rgba(13,13,14,0.015) 1px, transparent 1.5px);
+    background-size: 23px 23px, 31px 31px, 17px 17px;
+  }
+  .mono { font-family: 'JetBrains Mono', monospace; }
+  a { color: var(--accent); text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 1px; }
+  a:hover { color: var(--accent-deep); }
+  sup { font-size: 0.7em; }
+
+  /* NAV */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    padding: 18px 48px;
+    background: rgba(241,236,226,0.94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--rule);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  nav .brand {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 500;
+  }
+  nav .brand a { color: var(--ink); border: 0; }
+  nav .brand .silent { text-decoration: line-through; text-decoration-thickness: 1.5px; color: var(--muted); }
+  nav ul { list-style: none; display: flex; gap: 28px; }
+  nav ul a {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; letter-spacing: 0.1em; color: var(--ink); border: 0; text-transform: uppercase;
+  }
+  nav ul a:hover { color: var(--accent); }
+  @media (max-width: 720px) { nav { padding: 14px 20px; } nav ul { display: none; } }
+
+  /* HERO */
+  main { padding-top: 80px; max-width: 1280px; margin: 0 auto; }
+  header.hero {
+    padding: 60px 48px 40px;
+    border-bottom: 1px solid var(--rule);
+  }
+  @media (max-width: 720px) { header.hero { padding: 40px 24px 28px; } }
+  .hero-meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; color: var(--muted);
+    letter-spacing: 0.1em; text-transform: uppercase;
+    margin-bottom: 24px;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .hero-meta .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  header.hero h1 {
+    font-family: 'Fraunces', serif;
+    font-weight: 300; font-size: clamp(46px, 8vw, 92px);
+    line-height: 1.0; letter-spacing: -0.03em; margin-bottom: 18px;
+  }
+  header.hero h1 em { font-style: italic; color: var(--accent); font-weight: 400; }
+  header.hero h1 .amp { font-style: italic; font-weight: 300; color: var(--muted); }
+  header.hero p.lede {
+    font-size: clamp(17px, 1.5vw, 20px);
+    line-height: 1.55;
+    max-width: 680px;
+    color: var(--ink);
+  }
+
+  /* SECTIONS */
+  section { padding: 60px 48px; }
+  @media (max-width: 720px) { section { padding: 40px 24px; } }
+  .section-head {
+    display: flex; align-items: baseline; gap: 24px;
+    margin-bottom: 36px;
+    border-bottom: 1px solid var(--ink);
+    padding-bottom: 14px;
+  }
+  .section-num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; letter-spacing: 0.2em; color: var(--muted);
+  }
+  .section-title {
+    font-family: 'Fraunces', serif;
+    font-weight: 400; font-style: italic;
+    font-size: clamp(28px, 4vw, 40px);
+    letter-spacing: -0.02em; flex: 1;
+  }
+  .section-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--paper); padding: 5px 11px;
+  }
+  .section-tag.rsa { background: var(--rsa); }
+  .section-tag.ecdh { background: var(--ecdh); }
+
+  /* PRIMER (asymmetric warm-up) */
+  .primer-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 760px) { .primer-grid { grid-template-columns: 1fr; } }
+  .primer-card {
+    border: 1px solid var(--ink);
+    background: var(--paper-soft);
+    padding: 28px;
+  }
+  .primer-card.dark {
+    background: var(--ink); color: var(--paper);
+  }
+  .primer-card .label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .primer-card.dark .label { color: rgba(241,236,226,0.55); }
+  .primer-card h3 {
+    font-family: 'Fraunces', serif;
+    font-weight: 400; font-style: italic;
+    font-size: 26px;
+    margin-bottom: 14px;
+  }
+  .primer-card p { line-height: 1.65; margin-bottom: 12px; font-size: 15.5px; }
+  .primer-card p:last-child { margin-bottom: 0; }
+  .primer-card.dark a { color: #f7c8a5; border-bottom-color: rgba(247,200,165,0.5); }
+
+  .primer-essay {
+    margin-top: 28px;
+    padding: 28px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+  }
+  .primer-essay p { font-size: 16px; line-height: 1.7; margin-bottom: 14px; }
+  .primer-essay p:last-child { margin-bottom: 0; }
+  .primer-essay em.highlight {
+    font-style: normal;
+    background: var(--highlight);
+    padding: 0 3px;
+  }
+
+  /* SUB-NAV (within an algorithm section) */
+  .modes {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--ink);
+    flex-wrap: wrap;
+  }
+  .modes button {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+    padding: 12px 18px;
+    border: 1px solid var(--rule);
+    border-bottom: none;
+    background: var(--paper-soft);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .modes button:hover { background: var(--paper-deep); color: var(--ink); }
+  .modes button.active {
+    background: var(--ink); color: var(--paper); border-color: var(--ink);
+  }
+  .mode-panel { display: none; }
+  .mode-panel.active { display: block; }
+
+  /* PARAM CARDS (RSA key params, curve params) */
+  .param-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .param-cell {
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    padding: 12px 14px;
+  }
+  .param-cell .pl-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .param-cell .pl-value {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    color: var(--ink);
+    font-weight: 500;
+    word-break: break-all;
+  }
+  .param-cell.derived {
+    background: var(--paper-soft);
+  }
+  .param-cell.public { border-left: 4px solid var(--good); }
+  .param-cell.private { border-left: 4px solid var(--accent-deep); }
+
+  /* INPUT CONTROLS */
+  .ctl-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 20px;
+    align-items: center;
+  }
+  .ctl-row label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ctl-row input[type="number"], .ctl-row input[type="text"], .ctl-row select {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    color: var(--ink);
+    padding: 8px 10px;
+    width: auto;
+    min-width: 80px;
+  }
+  .ctl-row input:focus, .ctl-row select:focus { outline: none; border-color: var(--accent); }
+  .ctl-row button {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase;
+    padding: 9px 16px;
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .ctl-row button:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+  .ctl-row button.primary {
+    background: var(--accent); color: var(--paper); border-color: var(--accent);
+  }
+  .ctl-row button.primary:hover:not(:disabled) {
+    background: var(--accent-deep); border-color: var(--accent-deep);
+  }
+  .ctl-row button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .err {
+    background: var(--accent-deep);
+    color: var(--paper);
+    padding: 8px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    margin-bottom: 16px;
+    display: none;
+  }
+  .err.shown { display: block; }
+
+  /* TRACE / NOTE LAYOUT */
+  .trace-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 28px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 980px) { .trace-grid { grid-template-columns: 1fr; } }
+
+  .trace-card {
+    border: 1px solid var(--ink);
+    background: var(--paper-soft);
+    padding: 22px;
+  }
+  .trace-card .trace-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 14px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .trace-card .trace-label .badge {
+    background: var(--ink); color: var(--paper);
+    padding: 3px 9px;
+    font-size: 9px;
+    letter-spacing: 0.1em;
+  }
+
+  /* Modular exponentiation visualization */
+  .modpow-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    align-items: center;
+  }
+  .modpow-bit {
+    width: 30px; height: 30px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    transition: all 0.2s;
+  }
+  .modpow-bit.zero { background: var(--paper); }
+  .modpow-bit.one  { background: var(--paper-deep); }
+  .modpow-bit.done { opacity: 0.45; }
+  .modpow-bit.active {
+    background: var(--accent); color: var(--paper); border-color: var(--accent);
+    transform: scale(1.1);
+  }
+  .modpow-bit.zero.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  .modpow-formula {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    background: var(--paper);
+    padding: 14px 16px;
+    border: 1px solid var(--rule);
+    margin-bottom: 14px;
+    word-break: break-all;
+  }
+  .modpow-formula .op {
+    color: var(--accent);
+    font-weight: 500;
+  }
+  .modpow-formula .from { color: var(--muted); }
+  .modpow-formula .to { color: var(--ink); font-weight: 500; }
+
+  /* Step controls */
+  .step-controls {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+  .step-controls button {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+    padding: 7px 12px;
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .step-controls button:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+  .step-controls button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .step-controls .step-counter {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.12em;
+    color: var(--muted);
+    margin-left: 8px;
+  }
+
+  /* Note panel */
+  .note {
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    padding: 24px 28px;
+  }
+  .note .note-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .note h3 {
+    font-family: 'Fraunces', serif;
+    font-weight: 400; font-style: italic;
+    font-size: 24px;
+    margin-bottom: 14px;
+  }
+  .note p { font-size: 15.5px; line-height: 1.65; margin-bottom: 12px; }
+  .note p:last-child { margin-bottom: 0; }
+  .note code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    background: var(--paper-deep);
+    padding: 1px 5px;
+    border-radius: 2px;
+  }
+  .note em.h { font-style: normal; background: var(--highlight); padding: 0 3px; }
+
+  /* Extended-Euclidean trace table */
+  .euc-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+  }
+  .euc-table th, .euc-table td {
+    padding: 5px 9px;
+    border: 1px solid var(--rule);
+    text-align: right;
+  }
+  .euc-table th {
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .euc-table tr:nth-child(even) td { background: var(--paper-deep); }
+  .euc-table tr.final td { background: var(--highlight); font-weight: 500; }
+
+  /* Curve point grid (SVG) */
+  .curve-card {
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    padding: 22px;
+    margin-bottom: 20px;
+  }
+  .curve-svg-wrap {
+    display: flex;
+    gap: 28px;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .curve-svg-box {
+    flex: 0 0 auto;
+  }
+  svg.curve-svg {
+    background: var(--paper-soft);
+    border: 1px solid var(--rule);
+  }
+  .curve-svg .grid-line { stroke: rgba(13,13,14,0.08); stroke-width: 1; }
+  .curve-svg .grid-axis { stroke: var(--rule); stroke-width: 1.4; }
+  .curve-svg .axis-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    fill: var(--muted);
+  }
+  .curve-svg .pt {
+    fill: var(--ink);
+    stroke: var(--paper);
+    stroke-width: 1.5;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .curve-svg .pt:hover { fill: var(--accent); r: 7; }
+  .curve-svg .pt.gen { fill: var(--good); }
+  .curve-svg .pt.selected { fill: var(--accent); r: 8; }
+  .curve-svg .pt.alice { fill: var(--alice); r: 8; }
+  .curve-svg .pt.bob { fill: var(--bob); r: 8; }
+  .curve-svg .pt.shared { fill: var(--accent); stroke: var(--accent-deep); stroke-width: 3; r: 9; }
+  .curve-svg .pt-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    fill: var(--ink);
+    pointer-events: none;
+  }
+  .curve-svg .add-line { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 4 3; }
+
+  .curve-info {
+    flex: 1; min-width: 240px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    line-height: 1.7;
+  }
+  .curve-info .ci-label {
+    font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .curve-info .ci-eq {
+    background: var(--paper-soft);
+    padding: 10px 14px;
+    border: 1px solid var(--rule);
+    font-size: 14px;
+    margin-bottom: 14px;
+  }
+  .curve-info .ci-points {
+    background: var(--paper-soft);
+    padding: 8px 12px;
+    border: 1px solid var(--rule);
+    font-size: 12px;
+    line-height: 1.6;
+    word-break: break-all;
+  }
+
+  /* Geometric inset (real-numbers conceptual diagram) */
+  .geom-inset {
+    border: 1px dashed var(--rule);
+    padding: 16px;
+    background: var(--paper);
+    margin-top: 14px;
+  }
+  .geom-inset .gi-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .geom-inset svg { display: block; max-width: 100%; height: auto; }
+
+  /* DH protocol view */
+  .dh-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 24px;
+  }
+  @media (max-width: 760px) { .dh-grid { grid-template-columns: 1fr; } }
+  .dh-card {
+    border: 1px solid var(--ink);
+    background: var(--paper-soft);
+    padding: 22px;
+    position: relative;
+  }
+  .dh-card.alice { border-left: 4px solid var(--alice); }
+  .dh-card.bob { border-left: 4px solid var(--bob); }
+  .dh-card .who {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-size: 22px;
+    margin-bottom: 6px;
+  }
+  .dh-card.alice .who { color: var(--alice); }
+  .dh-card.bob .who { color: var(--bob); }
+  .dh-card .who-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+  .dh-line {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    margin-bottom: 8px;
+  }
+  .dh-line .lbl {
+    font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--muted);
+    margin-right: 6px;
+  }
+
+  .dh-channel {
+    border: 2px dashed var(--ink);
+    background: var(--paper);
+    padding: 18px 22px;
+    margin: 18px 0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+  }
+  .dh-channel .ch-title {
+    font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .dh-channel .ch-row { padding: 3px 0; }
+  .dh-channel .ch-row strong { color: var(--accent-deep); font-weight: 500; }
+
+  .dh-shared {
+    border: 2px solid var(--accent);
+    background: var(--highlight);
+    padding: 18px 22px;
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    margin-top: 18px;
+  }
+  .dh-shared .lbl {
+    font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--accent-deep);
+    margin-bottom: 4px;
+  }
+  .dh-shared .val {
+    font-size: 18px;
+    color: var(--accent-deep);
+    font-weight: 500;
+  }
+
+  /* Scalar mult sequence */
+  .kg-sequence {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  .kg-step {
+    border: 1px solid var(--rule);
+    background: var(--paper);
+    padding: 6px 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    transition: all 0.2s;
+  }
+  .kg-step.active {
+    background: var(--accent); color: var(--paper); border-color: var(--accent);
+  }
+  .kg-step.done { opacity: 0.5; }
+
+  /* Comparison table */
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    margin-bottom: 24px;
+  }
+  .compare-table th, .compare-table td {
+    padding: 12px 14px;
+    border: 1px solid var(--rule);
+    text-align: left;
+    vertical-align: top;
+  }
+  .compare-table th {
+    background: var(--ink);
+    color: var(--paper);
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+  .compare-table th.rsa { background: var(--rsa); }
+  .compare-table th.ecdh { background: var(--ecdh); }
+  .compare-table tr:nth-child(even) td { background: var(--paper-soft); }
+  .compare-table td:first-child { font-weight: 500; color: var(--muted); }
+
+  /* About / closing */
+  .about-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.4fr;
+    gap: 60px;
+    align-items: start;
+  }
+  @media (max-width: 980px) { .about-grid { grid-template-columns: 1fr; gap: 32px; } }
+  .about-grid .quote {
+    font-family: 'Fraunces', serif;
+    font-style: italic; font-weight: 300;
+    font-size: clamp(22px, 2.6vw, 32px);
+    line-height: 1.3;
+  }
+  .about-grid .quote .accent { color: var(--accent); }
+  .about-grid .body p { font-size: 16px; line-height: 1.7; margin-bottom: 14px; }
+  .about-grid .body p:last-child { margin-bottom: 0; }
+
+  /* Footer */
+  footer {
+    padding: 40px 48px 60px;
+    border-top: 1px solid var(--rule);
+    margin-top: 60px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  footer a { color: var(--ink); border-bottom-color: var(--rule); }
+  footer a:hover { color: var(--accent); border-color: var(--accent); }
+
+  /* Tag chip */
+  .chip-row {
+    display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px;
+  }
+  .chip-row .chip {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase;
+    padding: 4px 10px;
+    border: 1px solid var(--rule);
+    background: var(--paper-soft);
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand">
+    <a href="/">the q is <span class="silent">silent</span></a>
+  </div>
+  <ul>
+    <li><a href="/#about">About</a></li>
+    <li><a href="/#apps">Apps</a></li>
+    <li><a href="/guides/">Guides</a></li>
+    <li><a href="/#contact">Contact</a></li>
+  </ul>
+</nav>
+
+<main>
+
+  <header class="hero">
+    <div class="hero-meta">
+      <span class="dot"></span>
+      <span>v0.1 — interactive · toy parameters · same algebra as the real thing</span>
+    </div>
+    <h1>RSA <span class="amp">&amp;</span> <em>ECDH</em>, hand-cranked</h1>
+    <p class="lede">
+      Asymmetric cryptography rests on two mathematical pillars: <strong>integer factorization</strong>
+      (RSA) and the <strong>elliptic curve discrete logarithm</strong> (ECDH).
+      They look nothing alike, but they solve the same problem — letting two
+      strangers agree on a secret in front of an audience. Walk through both,
+      one operation at a time, with primes and curves small enough to follow on paper.
+    </p>
+  </header>
+
+  <!-- ============ /01 PRIMER ============ -->
+  <section>
+    <div class="section-head">
+      <span class="section-num">/01</span>
+      <h2 class="section-title">what 'asymmetric' actually means</h2>
+    </div>
+
+    <div class="primer-grid">
+      <div class="primer-card">
+        <div class="label">// symmetric crypto</div>
+        <h3>One key, shared in advance</h3>
+        <p>
+          Alice and Bob already share a secret key. Alice encrypts with it,
+          Bob decrypts with it. Same key both directions. AES is a symmetric
+          cipher.
+        </p>
+        <p>
+          Problem: how did they get the same key in the first place? You can't
+          send it over the internet — anyone watching would see it. Symmetric
+          crypto needs a pre-existing secure channel.
+        </p>
+      </div>
+      <div class="primer-card dark">
+        <div class="label">// asymmetric crypto</div>
+        <h3>Two keys, public and private</h3>
+        <p>
+          Each person has a <strong>keypair</strong>. The public half can be
+          shouted across a stadium. The private half stays at home. Anyone can
+          encrypt to your public key; only you can decrypt with your private
+          key.
+        </p>
+        <p>
+          This is what lets two strangers — who have never spoken before —
+          agree on a secret in front of an eavesdropper. RSA does it. ECDH
+          does it. Differently.
+        </p>
+      </div>
+    </div>
+
+    <div class="primer-essay">
+      <p>
+        The deep idea behind both is the <em class="highlight">trapdoor function</em> — a
+        computation that's easy to do forward and impossibly hard to reverse,
+        unless you happen to know a secret shortcut.
+      </p>
+      <p>
+        For RSA, the trapdoor is integer factorization. Multiplying two big primes is fast.
+        Recovering the primes from the product is, as far as anyone knows, exponentially
+        slow. The "secret shortcut" is just knowing the primes.
+      </p>
+      <p>
+        For ECDH, it's the elliptic curve discrete logarithm. Computing
+        <code>k·G</code> on a curve takes microseconds even when <code>k</code>
+        is a 256-bit number. Going backwards — given a point <code>P</code>,
+        find <code>k</code> such that <code>k·G = P</code> — takes the lifetime
+        of the universe. The "secret shortcut" is just knowing <code>k</code>.
+      </p>
+      <p>
+        Quantum computers <em class="highlight">break both</em> by way of Shor's algorithm.
+        That's the whole reason post-quantum cryptography exists. We'll get to
+        that at the end.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============ /02 RSA ============ -->
+  <section id="rsa-section">
+    <div class="section-head">
+      <span class="section-num">/02</span>
+      <h2 class="section-title">RSA, primed</h2>
+      <span class="section-tag rsa">Rivest · Shamir · Adleman, 1977</span>
+    </div>
+
+    <div class="primer-essay" style="margin-bottom: 28px;">
+      <p>
+        RSA's whole world is integers and modular arithmetic. Pick two primes
+        <code>p</code> and <code>q</code>. Their product <code>n = p·q</code>
+        is the modulus that all arithmetic happens inside.
+        Knowing <code>n</code> alone doesn't reveal <code>p</code> and <code>q</code> —
+        and that asymmetry is the whole game.
+      </p>
+    </div>
+
+    <!-- KEY GENERATION -->
+    <h3 class="mono" style="font-size:13px; letter-spacing:0.18em; text-transform:uppercase; color:var(--muted); margin-bottom:14px;">// step 1 — generate a keypair</h3>
+
+    <div class="ctl-row">
+      <label>Pick p</label>
+      <select id="rsa-p"></select>
+      <label>Pick q</label>
+      <select id="rsa-q"></select>
+      <label>Choose e</label>
+      <select id="rsa-e"></select>
+      <button id="rsa-gen" class="primary">Generate</button>
+    </div>
+
+    <div class="err" id="rsa-err"></div>
+
+    <div class="param-row" id="rsa-params"></div>
+
+    <div class="trace-grid">
+      <div class="trace-card">
+        <div class="trace-label">
+          <span>Computing d via extended Euclidean</span>
+          <span class="badge">d = e⁻¹ mod φ(n)</span>
+        </div>
+        <table class="euc-table" id="rsa-euc"></table>
+        <div class="modpow-formula" id="rsa-d-result"></div>
+      </div>
+      <div class="note">
+        <div class="note-label">// what's happening</div>
+        <h3>Why two primes, and why φ?</h3>
+        <p>
+          The crucial fact RSA leans on is Euler's theorem:
+          if <code>gcd(m, n) = 1</code> then <code>m<sup>φ(n)</sup> ≡ 1 (mod n)</code>.
+          And for <code>n = pq</code> with distinct primes, <em class="h">φ(n) = (p − 1)(q − 1)</em>.
+        </p>
+        <p>
+          Choose any <code>e</code> coprime to <code>φ(n)</code>, then find its modular inverse
+          <code>d</code> — that means <code>e·d ≡ 1 (mod φ(n))</code>. Now
+          <code>(m<sup>e</sup>)<sup>d</sup> = m<sup>e·d</sup> = m<sup>1 + k·φ(n)</sup> ≡ m</code>.
+        </p>
+        <p>
+          Encryption raises <code>m</code> to <code>e</code>; decryption raises the result
+          to <code>d</code>; you get <code>m</code> back. The only person who can compute <code>d</code>
+          is someone who knows <code>φ(n)</code> — which means someone who knows <code>p</code>
+          and <code>q</code>. Anyone else is stuck factoring <code>n</code>.
+        </p>
+        <p>
+          In real RSA, <code>p</code> and <code>q</code> are 1024-bit primes,
+          <code>n</code> is 2048 bits, and <code>e</code> is almost always <code>65537</code> —
+          a small number with binary <code>10000000000000001</code>, which makes
+          modular exponentiation cheap.
+        </p>
+      </div>
+    </div>
+
+    <!-- ENCRYPT / DECRYPT / SIGN / VERIFY -->
+    <h3 class="mono" style="font-size:13px; letter-spacing:0.18em; text-transform:uppercase; color:var(--muted); margin-bottom:14px; margin-top:36px;">// step 2 — encrypt, decrypt, sign, verify</h3>
+
+    <div class="modes" id="rsa-modes">
+      <button class="active" data-rsa-mode="encrypt">Encrypt</button>
+      <button data-rsa-mode="decrypt">Decrypt</button>
+      <button data-rsa-mode="sign">Sign</button>
+      <button data-rsa-mode="verify">Verify</button>
+    </div>
+
+    <div class="mode-panel active" data-rsa-panel="encrypt">
+      <div class="ctl-row">
+        <label>m (plaintext, &lt; n)</label>
+        <input type="number" id="rsa-m" value="42" min="0">
+        <button id="rsa-do-encrypt" class="primary">c = m^e mod n</button>
+      </div>
+      <div class="trace-grid">
+        <div class="trace-card">
+          <div class="trace-label">
+            <span>Square-and-multiply: <span id="rsa-enc-formula" class="mono"></span></span>
+            <span class="badge" id="rsa-enc-step-counter">—</span>
+          </div>
+          <div class="modpow-row mono"><span class="mono" style="margin-right:10px;">e in binary:</span><span id="rsa-enc-bits"></span></div>
+          <div class="modpow-formula" id="rsa-enc-formula-current">awaiting computation</div>
+          <div class="modpow-formula" id="rsa-enc-acc">acc = 1</div>
+          <div class="step-controls">
+            <button id="rsa-enc-prev">◀ Prev</button>
+            <button id="rsa-enc-next">Next ▶</button>
+            <button id="rsa-enc-end">▶▶ Finish</button>
+            <button id="rsa-enc-reset">⟲ Reset</button>
+            <span class="step-counter" id="rsa-enc-counter">step 0 of 0</span>
+          </div>
+        </div>
+        <div class="note">
+          <div class="note-label">// what's happening</div>
+          <h3>Square-and-multiply</h3>
+          <p>
+            Computing <code>m<sup>e</sup></code> by literally multiplying <code>m</code> by itself
+            <code>e</code> times would take forever for real-world <code>e = 65537</code>.
+            Instead, RSA uses square-and-multiply: walk through <code>e</code>'s binary digits
+            left-to-right, <em class="h">square</em> the running result on every bit,
+            and <em class="h">also multiply by m</em> when the bit is 1.
+          </p>
+          <p>
+            <code>e = 65537 = 2<sup>16</sup> + 1</code> takes only 17 squarings and 1 multiplication.
+            That's why <code>65537</code> is the public exponent everywhere.
+          </p>
+          <p>
+            The <code>mod n</code> happens after every step, keeping numbers from
+            blowing up — without it, <code>m<sup>65537</sup></code> would have
+            millions of digits.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="mode-panel" data-rsa-panel="decrypt">
+      <div class="ctl-row">
+        <label>c (ciphertext)</label>
+        <input type="number" id="rsa-c" value="0" min="0">
+        <button id="rsa-do-decrypt" class="primary">m = c^d mod n</button>
+      </div>
+      <div class="trace-grid">
+        <div class="trace-card">
+          <div class="trace-label">
+            <span>Square-and-multiply: <span id="rsa-dec-formula" class="mono"></span></span>
+            <span class="badge" id="rsa-dec-step-counter">—</span>
+          </div>
+          <div class="modpow-row mono"><span class="mono" style="margin-right:10px;">d in binary:</span><span id="rsa-dec-bits"></span></div>
+          <div class="modpow-formula" id="rsa-dec-formula-current">awaiting computation</div>
+          <div class="modpow-formula" id="rsa-dec-acc">acc = 1</div>
+          <div class="step-controls">
+            <button id="rsa-dec-prev">◀ Prev</button>
+            <button id="rsa-dec-next">Next ▶</button>
+            <button id="rsa-dec-end">▶▶ Finish</button>
+            <button id="rsa-dec-reset">⟲ Reset</button>
+            <span class="step-counter" id="rsa-dec-counter">step 0 of 0</span>
+          </div>
+        </div>
+        <div class="note">
+          <div class="note-label">// what's happening</div>
+          <h3>Same algorithm, private exponent</h3>
+          <p>
+            Decryption is exactly the same modular exponentiation — just with
+            <code>d</code> as the exponent instead of <code>e</code>.
+          </p>
+          <p>
+            Notice: <code>d</code> is a much bigger number than <code>e</code>.
+            For real RSA, <code>d</code> is roughly the same size as <code>n</code> (≈2048 bits),
+            while <code>e</code> is just 17 bits. Decryption is therefore far slower than
+            encryption — about 100× in software.
+          </p>
+          <p>
+            Production implementations cheat: they use the Chinese Remainder Theorem
+            with the original <code>p</code> and <code>q</code> to compute the result
+            in two half-size operations, recovering most of that lost speed. That
+            optimization is also where Bleichenbacher's padding-oracle attacks have
+            historically lived.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="mode-panel" data-rsa-panel="sign">
+      <div class="ctl-row">
+        <label>m (message, &lt; n)</label>
+        <input type="number" id="rsa-sign-m" value="42" min="0">
+        <button id="rsa-do-sign" class="primary">s = m^d mod n</button>
+      </div>
+      <div class="trace-grid">
+        <div class="trace-card">
+          <div class="trace-label">
+            <span>Sign — same modular exp, but with the private exponent</span>
+            <span class="badge" id="rsa-sign-result">—</span>
+          </div>
+          <div class="modpow-formula" id="rsa-sign-out">awaiting computation</div>
+          <p style="font-family:'JetBrains Mono', monospace; font-size:12px; color:var(--muted); margin-top:8px;">
+            (the full square-and-multiply trace is identical to decryption — same exponent <code>d</code>)
+          </p>
+        </div>
+        <div class="note">
+          <div class="note-label">// what's happening</div>
+          <h3>Signing is "decryption" of the message</h3>
+          <p>
+            RSA signatures are dual to RSA encryption. To sign, you raise the
+            message (or rather its hash) to <em class="h">your private exponent d</em>.
+            To verify, anyone raises the signature to <em class="h">your public exponent e</em>
+            and checks that they get the message back.
+          </p>
+          <p>
+            This works because <code>(m<sup>d</sup>)<sup>e</sup> ≡ m</code> just as much as
+            <code>(m<sup>e</sup>)<sup>d</sup> ≡ m</code> — the operations commute.
+          </p>
+          <p>
+            Real RSA signatures hash the message first (so any-length messages can be
+            signed), then apply padding (PSS or PKCS#1 v1.5), then exponentiate.
+            Skipping the hash and signing <code>m</code> directly — like this demo
+            does — would let an attacker mix signatures together to forge new ones.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="mode-panel" data-rsa-panel="verify">
+      <div class="ctl-row">
+        <label>s (signature)</label>
+        <input type="number" id="rsa-verify-s" value="0" min="0">
+        <label>m (claimed)</label>
+        <input type="number" id="rsa-verify-m" value="42" min="0">
+        <button id="rsa-do-verify" class="primary">m =? s^e mod n</button>
+      </div>
+      <div class="trace-grid">
+        <div class="trace-card">
+          <div class="trace-label">
+            <span>Verify — recover m from s using the public exponent</span>
+            <span class="badge" id="rsa-verify-result">—</span>
+          </div>
+          <div class="modpow-formula" id="rsa-verify-out">awaiting computation</div>
+        </div>
+        <div class="note">
+          <div class="note-label">// what's happening</div>
+          <h3>Verification needs only the public key</h3>
+          <p>
+            Anyone who knows <code>(n, e)</code> can verify a signature.
+            Compute <code>s<sup>e</sup> mod n</code> and check it matches the message.
+            If it does, the signer must have known <code>d</code> — i.e., must have
+            been the private-key holder.
+          </p>
+          <p>
+            That's why public keys can be published in directories, embedded in
+            certificates, printed on business cards. They give away nothing about
+            the private key. Verifying a signature is a cheap operation — modular
+            exponentiation with the small public exponent — which is why TLS
+            handshakes are doable at scale.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ /03 ECDH ============ -->
+  <section id="ecdh-section">
+    <div class="section-head">
+      <span class="section-num">/03</span>
+      <h2 class="section-title">ECDH, on a curve</h2>
+      <span class="section-tag ecdh">Diffie-Hellman, 1976 · over an elliptic curve</span>
+    </div>
+
+    <div class="primer-essay" style="margin-bottom: 28px;">
+      <p>
+        The original Diffie-Hellman from 1976 worked over <em class="highlight">multiplicative groups
+        modulo a prime</em>. ECDH does exactly the same protocol — but on an
+        elliptic curve, where the group operation is "point addition" instead of
+        multiplication. The curve gives you the same one-way property in 256
+        bits that ordinary DH needs 3072 bits to match.
+      </p>
+    </div>
+
+    <!-- THE CURVE -->
+    <h3 class="mono" style="font-size:13px; letter-spacing:0.18em; text-transform:uppercase; color:var(--muted); margin-bottom:14px;">// the toy curve we'll use</h3>
+
+    <div class="curve-card">
+      <div class="curve-svg-wrap">
+        <div class="curve-svg-box">
+          <svg id="curve-svg" class="curve-svg" width="420" height="420" viewBox="0 0 420 420"></svg>
+        </div>
+        <div class="curve-info">
+          <div class="ci-label">curve equation</div>
+          <div class="ci-eq">y² ≡ x³ + 2x + 2 (mod 17)</div>
+          <div class="ci-label">finite field</div>
+          <div class="ci-eq">F<sub>17</sub> — the integers mod 17</div>
+          <div class="ci-label">generator G</div>
+          <div class="ci-eq">G = (5, 1)</div>
+          <div class="ci-label">order of G</div>
+          <div class="ci-eq">19 — every multiple kG for k ∈ {1, …, 19} is distinct</div>
+          <div class="ci-label">all points on the curve</div>
+          <div class="ci-points" id="curve-all-points">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="primer-essay" style="margin-bottom: 28px;">
+      <p>
+        Real ECDH curves like <em class="highlight">P-256</em> have ~2<sup>256</sup> points on them.
+        Our toy curve has 19. Otherwise the algebra is identical — and the
+        whole point of working with 19 points is that you can list them.
+      </p>
+      <p>
+        The "discrete log problem" on this curve: given just a point <code>kG</code>,
+        find <code>k</code>. With 19 possible values, you'd brute-force it by hand in
+        a minute. With 2<sup>256</sup> on P-256, even a planet-sized computer wouldn't
+        finish before the heat death of the universe.
+      </p>
+    </div>
+
+    <!-- ECDH MODES -->
+    <div class="modes" id="ecdh-modes">
+      <button class="active" data-ecdh-mode="add">Point addition</button>
+      <button data-ecdh-mode="mult">Scalar multiplication</button>
+      <button data-ecdh-mode="dh">Diffie-Hellman</button>
+    </div>
+
+    <!-- POINT ADDITION -->
+    <div class="mode-panel active" data-ecdh-panel="add">
+      <div class="ctl-row">
+        <label>P</label>
+        <select id="ec-add-p"></select>
+        <label>+ Q</label>
+        <select id="ec-add-q"></select>
+        <button id="ec-do-add" class="primary">Compute P + Q</button>
+      </div>
+      <div class="trace-grid">
+        <div class="trace-card">
+          <div class="trace-label">
+            <span>Algebraic computation</span>
+            <span class="badge" id="ec-add-result">—</span>
+          </div>
+          <div class="modpow-formula" id="ec-add-step1">λ = ?</div>
+          <div class="modpow-formula" id="ec-add-step2">x_R = λ² − x_P − x_Q (mod 17) = ?</div>
+          <div class="modpow-formula" id="ec-add-step3">y_R = λ(x_P − x_R) − y_P (mod 17) = ?</div>
+          <div class="geom-inset">
+            <div class="gi-label">// geometric intuition (over the real numbers)</div>
+            <svg viewBox="0 0 320 200" width="100%" style="max-height:200px;">
+              <!-- continuous curve y² = x³ - x + 1 sketched over reals -->
+              <path d="M 20 100 Q 60 30, 110 60 T 210 100 Q 260 130, 300 100" fill="none" stroke="#0d0d0e" stroke-width="1.5"/>
+              <path d="M 20 100 Q 60 170, 110 140 T 210 100 Q 260 70, 300 100" fill="none" stroke="#0d0d0e" stroke-width="1.5"/>
+              <line x1="0" y1="100" x2="320" y2="100" stroke="#6b6760" stroke-width="0.5"/>
+              <!-- points P, Q, R -->
+              <circle cx="80" cy="50" r="4" fill="#d2492a"/>
+              <text x="74" y="42" font-family="JetBrains Mono" font-size="11" fill="#0d0d0e">P</text>
+              <circle cx="180" cy="80" r="4" fill="#d2492a"/>
+              <text x="184" y="74" font-family="JetBrains Mono" font-size="11" fill="#0d0d0e">Q</text>
+              <line x1="40" y1="40" x2="280" y2="120" stroke="#d2492a" stroke-width="1" stroke-dasharray="3 2"/>
+              <circle cx="244" cy="110" r="4" fill="#0d0d0e"/>
+              <text x="234" y="105" font-family="JetBrains Mono" font-size="11" fill="#6b6760">−R</text>
+              <line x1="244" y1="110" x2="244" y2="92" stroke="#5a8a55" stroke-width="1" stroke-dasharray="2 2"/>
+              <circle cx="244" cy="92" r="5" fill="#5a8a55"/>
+              <text x="252" y="92" font-family="JetBrains Mono" font-size="11" fill="#0d0d0e">R = P + Q</text>
+            </svg>
+            <p class="mono" style="font-size:11px; color:var(--muted); margin-top:8px; line-height:1.5;">
+              Draw a line through P and Q. It hits the curve at one more point — call that −R.
+              Reflect across the x-axis to get R = P + Q. Over a finite field the same
+              algebra holds; the "line" just wraps around modulo p.
+            </p>
+          </div>
+        </div>
+        <div class="note">
+          <div class="note-label">// what's happening</div>
+          <h3>The group law on a curve</h3>
+          <p>
+            Elliptic-curve "addition" isn't ordinary arithmetic. It's a geometric operation
+            promoted to algebra. To add two points P and Q, you draw a straight line through them;
+            that line crosses the curve at exactly one more point; you reflect that
+            point across the x-axis, and the result is <code>P + Q</code>.
+          </p>
+          <p>
+            The line's slope is <code>λ = (y_Q − y_P)/(x_Q − x_P)</code>. The third
+            intersection is <code>(λ² − x_P − x_Q, λ(x_P − x_R) − y_P)</code> — that's
+            <em class="h">−R</em>. Negating the y-coordinate gives R.
+          </p>
+          <p>
+            <strong>Doubling</strong> (P + P) uses the tangent line at P instead, with
+            slope <code>λ = (3x_P² + a) / (2y_P)</code>. Same idea: the tangent intersects the
+            curve at one more point, you reflect it, you get 2P.
+          </p>
+          <p>
+            Division in <code>λ</code> is <em>modular</em> division — multiplying by the
+            modular inverse. Don't think of these as fractions; think of them as
+            integers mod 17.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCALAR MULTIPLICATION -->
+    <div class="mode-panel" data-ecdh-panel="mult">
+      <div class="ctl-row">
+        <label>k (scalar)</label>
+        <input type="number" id="ec-mult-k" value="6" min="1" max="19">
+        <button id="ec-do-mult" class="primary">Compute kG</button>
+      </div>
+      <div class="trace-grid">
+        <div class="trace-card">
+          <div class="trace-label">
+            <span>Walking k·G via repeated addition</span>
+            <span class="badge" id="ec-mult-result">—</span>
+          </div>
+          <div class="kg-sequence" id="ec-mult-sequence"></div>
+          <div class="modpow-formula" id="ec-mult-current">step: 1G = (5, 1)</div>
+          <div class="step-controls">
+            <button id="ec-mult-prev">◀ Prev</button>
+            <button id="ec-mult-next">Next ▶</button>
+            <button id="ec-mult-end">▶▶ Finish</button>
+            <button id="ec-mult-reset">⟲ Reset</button>
+            <span class="step-counter" id="ec-mult-counter">step 1 of 1</span>
+          </div>
+        </div>
+        <div class="note">
+          <div class="note-label">// what's happening</div>
+          <h3>Repeated addition is the discrete log</h3>
+          <p>
+            "Multiplying" a point G by an integer k just means adding G to itself k times:
+            <code>kG = G + G + … + G</code>. There's no "k·x" multiplication going on — it's all
+            point additions strung together.
+          </p>
+          <p>
+            For real ECDH, k is a 256-bit number, so naïve k-fold addition would take
+            longer than the universe. Instead, implementations use <em class="h">double-and-add</em>
+            (the additive equivalent of square-and-multiply) — k_bits doublings plus
+            ~k_bits/2 additions. Microseconds, not eons.
+          </p>
+          <p>
+            Going forward — given G and k, compute kG — is fast. Going backward —
+            given G and kG, recover k — is the <strong>elliptic curve discrete log
+            problem</strong>, and no efficient classical algorithm is known.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- DIFFIE-HELLMAN -->
+    <div class="mode-panel" data-ecdh-panel="dh">
+      <div class="ctl-row">
+        <label>Alice's secret a</label>
+        <input type="number" id="dh-a" value="6" min="1" max="18">
+        <label>Bob's secret b</label>
+        <input type="number" id="dh-b" value="13" min="1" max="18">
+        <button id="dh-run" class="primary">Run the protocol</button>
+        <button id="dh-randomize">🎲 Randomize</button>
+      </div>
+
+      <div class="dh-grid">
+        <div class="dh-card alice">
+          <div class="who">Alice</div>
+          <div class="who-tag">// keypair holder</div>
+          <div class="dh-line"><span class="lbl">private a</span><span id="dh-alice-a">—</span></div>
+          <div class="dh-line"><span class="lbl">A = aG</span><span id="dh-alice-A">—</span></div>
+          <div class="dh-line"><span class="lbl">A · b</span><span id="dh-alice-shared">—</span></div>
+        </div>
+        <div class="dh-card bob">
+          <div class="who">Bob</div>
+          <div class="who-tag">// keypair holder</div>
+          <div class="dh-line"><span class="lbl">private b</span><span id="dh-bob-b">—</span></div>
+          <div class="dh-line"><span class="lbl">B = bG</span><span id="dh-bob-B">—</span></div>
+          <div class="dh-line"><span class="lbl">B · a</span><span id="dh-bob-shared">—</span></div>
+        </div>
+      </div>
+
+      <div class="dh-channel">
+        <div class="ch-title">// public channel · what an eavesdropper sees</div>
+        <div class="ch-row">G (generator) = <strong>(5, 1)</strong></div>
+        <div class="ch-row">A (Alice's public point) = <strong id="dh-public-A">—</strong></div>
+        <div class="ch-row">B (Bob's public point) = <strong id="dh-public-B">—</strong></div>
+        <div class="ch-row" style="margin-top:6px; color:var(--muted);">
+          Eve has G, A, B. To compute the shared secret she'd need to recover a or b
+          from A or B — that's the discrete log problem.
+        </div>
+      </div>
+
+      <div class="dh-shared">
+        <div class="lbl">shared secret = abG</div>
+        <div class="val" id="dh-shared-val">—</div>
+      </div>
+
+      <!-- alice/bob marked on curve grid below -->
+      <div class="curve-card" style="margin-top:24px;">
+        <div class="curve-svg-wrap">
+          <div class="curve-svg-box">
+            <svg id="dh-curve" class="curve-svg" width="420" height="420" viewBox="0 0 420 420"></svg>
+          </div>
+          <div class="curve-info">
+            <div class="ci-label">// who's where</div>
+            <div class="ci-points">
+              <span style="color:var(--good)">●</span> G — the public generator<br>
+              <span style="color:var(--alice)">●</span> A = aG — Alice's public point<br>
+              <span style="color:var(--bob)">●</span> B = bG — Bob's public point<br>
+              <span style="color:var(--accent)">●</span> abG — the shared secret
+            </div>
+            <div class="ci-label" style="margin-top:18px;">// note</div>
+            <p style="font-family:'JetBrains Mono', monospace; font-size:12px; line-height:1.6; color:var(--muted);">
+              Eve sees G, A, B. To recover the shared secret she must compute either
+              a from A=aG or b from B=bG. With 19 options she'd brute force it; with
+              2<sup>256</sup> options on P-256 she gives up.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="note" style="margin-top:24px;">
+        <div class="note-label">// what's happening</div>
+        <h3>Why both Alice and Bob arrive at the same point</h3>
+        <p>
+          Alice's calculation: she takes Bob's public point B (which equals bG)
+          and multiplies by her secret a. She gets <code>a·B = a·(bG) = abG</code>.
+        </p>
+        <p>
+          Bob's calculation: he takes Alice's public point A (which equals aG)
+          and multiplies by his secret b. He gets <code>b·A = b·(aG) = baG = abG</code>.
+        </p>
+        <p>
+          Same point. Same shared secret. Neither ever transmitted their private
+          scalar; the public values A and B don't leak it (discrete log is hard).
+          The shared secret is then fed into a key derivation function
+          (HKDF) to produce a symmetric key for AES.
+        </p>
+        <p>
+          In real TLS 1.3, this exact protocol — over P-256 or X25519 — happens
+          on every connection. The "ECDHE" in cipher-suite names is the
+          ephemeral version: a, b are freshly randomized per session, so even
+          if Alice's long-term private key leaks tomorrow, today's traffic
+          stays secret. That property is called <em class="h">forward secrecy</em>.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ /04 COMPARISON ============ -->
+  <section>
+    <div class="section-head">
+      <span class="section-num">/04</span>
+      <h2 class="section-title">when to use which</h2>
+    </div>
+
+    <table class="compare-table">
+      <thead>
+        <tr>
+          <th></th>
+          <th class="rsa">RSA</th>
+          <th class="ecdh">ECDH / ECDSA</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Key size for ~128-bit security</td>
+          <td>3072 bits</td>
+          <td>256 bits</td>
+        </tr>
+        <tr>
+          <td>What it does well</td>
+          <td>Encryption, signatures, key transport</td>
+          <td>Key exchange (ECDH), signatures (ECDSA, EdDSA)</td>
+        </tr>
+        <tr>
+          <td>What it doesn't do</td>
+          <td>Direct shared-secret derivation. RSA-KEM exists but is rare.</td>
+          <td>Encrypting arbitrary data directly. ECDH gives you a shared secret; you encrypt with a symmetric cipher.</td>
+        </tr>
+        <tr>
+          <td>Speed (typical)</td>
+          <td>Verify/encrypt: fast (small e). Sign/decrypt: slow.</td>
+          <td>Both directions fast; ~10–100× faster than equivalent RSA.</td>
+        </tr>
+        <tr>
+          <td>Side-channel risk</td>
+          <td>Modular exp leaks via timing, power, faults. Constant-time RSA is hard.</td>
+          <td>Curve choice matters hugely. P-256 needs constant-time scalar mult; X25519 was designed for it from day one.</td>
+        </tr>
+        <tr>
+          <td>Maturity</td>
+          <td>1977. Oldest deployed asymmetric scheme. Battle-tested, attack-tested.</td>
+          <td>Standardized 1999 (P-256), 2014 (X25519). Now dominant in TLS 1.3.</td>
+        </tr>
+        <tr>
+          <td>What modern systems use</td>
+          <td>Older PKI, S/MIME, code signing, legacy TLS.</td>
+          <td>Modern TLS (ECDHE + AES-GCM), Signal, SSH, Tor, Bitcoin (secp256k1).</td>
+        </tr>
+        <tr>
+          <td>Post-quantum status</td>
+          <td>Broken by Shor's algorithm.</td>
+          <td>Broken by Shor's algorithm.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="primer-essay">
+      <p>
+        The short version: <em class="highlight">use ECDH for new things</em>. Smaller keys, faster
+        operations, fewer foot-guns. RSA persists because it's already in
+        certificates, hardware tokens, and deployed PKI — none of which is
+        easy to replace.
+      </p>
+      <p>
+        Both are doomed in the long run by quantum computers. The transition
+        plan that's already underway: pair ECDH with ML-KEM during this decade
+        (hybrid key exchange), then migrate to ML-KEM-only once we trust the
+        post-quantum side enough to drop the classical fallback.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============ /05 POST-QUANTUM ============ -->
+  <section>
+    <div class="section-head">
+      <span class="section-num">/05</span>
+      <h2 class="section-title">why both will eventually break</h2>
+    </div>
+
+    <div class="about-grid">
+      <div class="quote">
+        Shor's algorithm doesn't care about
+        <span class="accent">factoring vs. discrete log</span>.
+        It eats both for breakfast.
+      </div>
+      <div class="body">
+        <p>
+          In 1994, Peter Shor showed that a sufficiently large quantum computer
+          can factor integers and compute discrete logarithms in polynomial
+          time. Both problems reduce to the same quantum subroutine — period
+          finding via the quantum Fourier transform.
+        </p>
+        <p>
+          So the hard problems behind RSA <em>and</em> ECDH share a single
+          quantum vulnerability. A cryptographically relevant quantum computer
+          (CRQC) — somewhere between thousands and millions of logical qubits,
+          depending on whose estimate you trust — would break the entire
+          asymmetric stack we've been building since 1976.
+        </p>
+        <p>
+          The replacements come from a different mathematical world entirely.
+          <strong>ML-KEM</strong> (FIPS 203) is built on the difficulty of
+          finding short vectors in lattices — a problem with no known quantum
+          shortcut. <strong>ML-DSA</strong> (FIPS 204) is built from the same
+          family for signatures. The U.S. government's <em class="highlight">CNSA 2.0</em> guidance
+          requires both for protection of classified data by 2033.
+        </p>
+        <p>
+          Until then, the realistic path is "harvest-now, decrypt-later"-resistant:
+          deploy hybrid schemes that combine X25519 with ML-KEM, so an
+          adversary recording today's traffic can't decrypt it once they
+          finally have a quantum computer. That's what TLS, SSH, and many
+          messaging apps are starting to do as of 2025–2026.
+        </p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div>the <span class="silent" style="text-decoration: line-through; color: var(--muted);">q</span> is silent · open source</div>
+  <div>
+    <a href="/">home</a> ·
+    <a href="/guides/">guides</a> ·
+    <a href="https://github.com/harpoonsecurity" target="_blank" rel="noopener">github</a>
+  </div>
+</footer>
+
+<script>
+"use strict";
+
+/* ============================================================
+   BIGINT UTILITIES
+   ============================================================ */
+
+function bigGcd(a, b) {
+  a = a < 0n ? -a : a;
+  b = b < 0n ? -b : b;
+  while (b !== 0n) { [a, b] = [b, a % b]; }
+  return a;
+}
+
+// Extended Euclidean: returns {g, s, t} where s*a + t*b = g = gcd(a, b)
+// Also returns step records for visualization.
+function extGcdTraced(a, b) {
+  const steps = [];
+  let [old_r, r] = [a, b];
+  let [old_s, s] = [1n, 0n];
+  let [old_t, t] = [0n, 1n];
+  steps.push({ q: null, r: old_r, s: old_s, t: old_t });
+  while (r !== 0n) {
+    const q = old_r / r; // BigInt floor div for positive
+    [old_r, r] = [r, old_r - q * r];
+    [old_s, s] = [s, old_s - q * s];
+    [old_t, t] = [t, old_t - q * t];
+    steps.push({ q, r: old_r, s: old_s, t: old_t });
+  }
+  return { g: old_r, s: old_s, t: old_t, steps };
+}
+
+function modInverse(a, m) {
+  const r = extGcdTraced(((a % m) + m) % m, m);
+  if (r.g !== 1n) return null;
+  return ((r.s % m) + m) % m;
+}
+
+function modPow(base, exp, mod) {
+  if (mod === 1n) return 0n;
+  let result = 1n;
+  base = ((base % mod) + mod) % mod;
+  while (exp > 0n) {
+    if (exp & 1n) result = (result * base) % mod;
+    exp >>= 1n;
+    base = (base * base) % mod;
+  }
+  return result;
+}
+
+// Trace builder for left-to-right square-and-multiply
+function modPowTraced(base, exp, mod) {
+  const bits = exp.toString(2);
+  const trace = [];
+  let acc = 1n;
+  trace.push({ phase: 'init', acc, bitIdx: -1, bit: '' });
+  for (let i = 0; i < bits.length; i++) {
+    // Square step (no-op when acc=1 and i=0, but we still log it for clarity)
+    const before = acc;
+    acc = (acc * acc) % mod;
+    trace.push({ phase: 'square', acc, prev: before, bitIdx: i, bit: bits[i] });
+    if (bits[i] === '1') {
+      const beforeMul = acc;
+      acc = (acc * base) % mod;
+      trace.push({ phase: 'multiply', acc, prev: beforeMul, base, bitIdx: i, bit: bits[i] });
+    }
+  }
+  return { result: acc, trace, bits };
+}
+
+function isPrime(n) {
+  if (n < 2n) return false;
+  if (n === 2n || n === 3n) return true;
+  if (n % 2n === 0n) return false;
+  for (let i = 3n; i * i <= n; i += 2n) {
+    if (n % i === 0n) return false;
+  }
+  return true;
+}
+
+/* ============================================================
+   RSA — STATE + LOGIC
+   ============================================================ */
+
+const SMALL_PRIMES = [11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n, 41n, 43n, 47n, 53n, 59n, 61n, 67n, 71n, 73n, 79n, 83n, 89n, 97n];
+
+const rsaState = {
+  p: 17n, q: 23n, e: 7n, n: 0n, phi: 0n, d: 0n, eucSteps: []
+};
+
+function rsaGenerate(p, q, e) {
+  if (!isPrime(p) || !isPrime(q) || p === q) return { err: 'p and q must be distinct primes' };
+  const n = p * q;
+  const phi = (p - 1n) * (q - 1n);
+  if (e <= 1n || e >= phi) return { err: `e must be in (1, ${phi})` };
+  if (bigGcd(e, phi) !== 1n) return { err: `e=${e} and φ(n)=${phi} are not coprime — pick a different e` };
+  const inv = extGcdTraced(e, phi);
+  const d = ((inv.s % phi) + phi) % phi;
+  return { p, q, n, phi, e, d, eucSteps: inv.steps };
+}
+
+const rsaEncTrace = { trace: [], cursor: 0, bits: '', exp: 0n, base: 0n, mod: 0n };
+const rsaDecTrace = { trace: [], cursor: 0, bits: '', exp: 0n, base: 0n, mod: 0n };
+
+/* ============================================================
+   ELLIPTIC CURVE — y² = x³ + 2x + 2 over F_17
+   ============================================================ */
+
+const CURVE = {
+  a: 2n, b: 2n, p: 17n,
+  G: { x: 5n, y: 1n },
+  order: 19n
+};
+
+function ecMod(x) {
+  return ((x % CURVE.p) + CURVE.p) % CURVE.p;
+}
+
+function ecEqual(P, Q) {
+  if (P === null && Q === null) return true;
+  if (P === null || Q === null) return false;
+  return P.x === Q.x && P.y === Q.y;
+}
+
+function ecNegate(P) {
+  if (P === null) return null;
+  return { x: P.x, y: ecMod(-P.y) };
+}
+
+// Returns null for point at infinity (the identity).
+function ecAdd(P, Q) {
+  if (P === null) return Q;
+  if (Q === null) return P;
+  if (P.x === Q.x && ecMod(P.y + Q.y) === 0n) return null; // P + (-P) = O
+
+  let lambda;
+  if (ecEqual(P, Q)) {
+    // Doubling
+    const num = ecMod(3n * P.x * P.x + CURVE.a);
+    const den = modInverse(ecMod(2n * P.y), CURVE.p);
+    lambda = ecMod(num * den);
+  } else {
+    const num = ecMod(Q.y - P.y);
+    const den = modInverse(ecMod(Q.x - P.x), CURVE.p);
+    lambda = ecMod(num * den);
+  }
+  const xR = ecMod(lambda * lambda - P.x - Q.x);
+  const yR = ecMod(lambda * (P.x - xR) - P.y);
+  return { x: xR, y: yR, lambda };
+}
+
+function ecAddTraced(P, Q) {
+  if (P === null || Q === null) {
+    return { result: P === null ? Q : P, lambda: null, note: 'one operand is the point at infinity — result is the other' };
+  }
+  if (P.x === Q.x && ecMod(P.y + Q.y) === 0n) {
+    return { result: null, lambda: null, note: 'P + (−P) = O (point at infinity)' };
+  }
+  let lambda, lambdaFormula;
+  if (ecEqual(P, Q)) {
+    const num = ecMod(3n * P.x * P.x + CURVE.a);
+    const den2y = ecMod(2n * P.y);
+    const denInv = modInverse(den2y, CURVE.p);
+    lambda = ecMod(num * denInv);
+    lambdaFormula = `λ = (3·${P.x}² + ${CURVE.a}) · (2·${P.y})⁻¹ mod 17 = ${num} · ${denInv} mod 17 = ${lambda}`;
+  } else {
+    const num = ecMod(Q.y - P.y);
+    const denx = ecMod(Q.x - P.x);
+    const denInv = modInverse(denx, CURVE.p);
+    lambda = ecMod(num * denInv);
+    lambdaFormula = `λ = (${Q.y} − ${P.y}) · (${Q.x} − ${P.x})⁻¹ mod 17 = ${num} · ${denInv} mod 17 = ${lambda}`;
+  }
+  const xR = ecMod(lambda * lambda - P.x - Q.x);
+  const yR = ecMod(lambda * (P.x - xR) - P.y);
+  return {
+    result: { x: xR, y: yR },
+    lambda,
+    lambdaFormula,
+    xRFormula: `x_R = ${lambda}² − ${P.x} − ${Q.x} mod 17 = ${xR}`,
+    yRFormula: `y_R = ${lambda} · (${P.x} − ${xR}) − ${P.y} mod 17 = ${yR}`
+  };
+}
+
+// Naïve repeated addition — fine for our toy order of 19.
+function ecScalarMult(k, P) {
+  let R = null;
+  let Q = P;
+  while (k > 0n) {
+    if (k & 1n) R = ecAdd(R, Q);
+    k >>= 1n;
+    if (k > 0n) Q = ecAdd(Q, Q);
+  }
+  return R;
+}
+
+// Walking sequence trace for visualization: G, 2G, 3G, ..., kG via repeated addition
+function ecScalarMultRepeatedAdd(k, P) {
+  const seq = [{ k: 1n, point: { ...P } }];
+  let cur = { ...P };
+  for (let i = 2n; i <= k; i++) {
+    cur = ecAdd(cur, P);
+    if (cur === null) {
+      seq.push({ k: i, point: null });
+      return seq;
+    }
+    seq.push({ k: i, point: { x: cur.x, y: cur.y } });
+  }
+  return seq;
+}
+
+// Enumerate every (x,y) on the curve.
+function enumerateCurve() {
+  const points = [];
+  for (let x = 0n; x < CURVE.p; x++) {
+    const rhs = ecMod(x*x*x + CURVE.a*x + CURVE.b);
+    for (let y = 0n; y < CURVE.p; y++) {
+      if (ecMod(y*y) === rhs) points.push({ x, y });
+    }
+  }
+  return points;
+}
+
+/* ============================================================
+   UI HELPERS
+   ============================================================ */
+
+function el(id) { return document.getElementById(id); }
+
+function setText(id, text) { const e = el(id); if (e) e.textContent = text; }
+function setHTML(id, html) { const e = el(id); if (e) e.innerHTML = html; }
+
+function pointStr(P) {
+  if (P === null) return '𝒪 (point at infinity)';
+  return `(${P.x}, ${P.y})`;
+}
+
+/* ============================================================
+   RSA — UI
+   ============================================================ */
+
+function rsaPopulatePrimeSelectors() {
+  const pSel = el('rsa-p');
+  const qSel = el('rsa-q');
+  pSel.innerHTML = '';
+  qSel.innerHTML = '';
+  for (const prime of SMALL_PRIMES) {
+    const op = document.createElement('option');
+    op.value = prime; op.textContent = prime;
+    if (prime === rsaState.p) op.selected = true;
+    pSel.appendChild(op);
+    const oq = document.createElement('option');
+    oq.value = prime; oq.textContent = prime;
+    if (prime === rsaState.q) oq.selected = true;
+    qSel.appendChild(oq);
+  }
+}
+
+function rsaPopulateESelector() {
+  const eSel = el('rsa-e');
+  const phi = (rsaState.p - 1n) * (rsaState.q - 1n);
+  eSel.innerHTML = '';
+  let suggestions = [3n, 5n, 7n, 11n, 13n, 17n, 19n, 23n, 29n, 31n, 37n, 41n, 43n, 47n, 53n, 59n, 61n, 65537n];
+  let firstValid = null;
+  for (const e of suggestions) {
+    if (e >= phi) continue;
+    if (bigGcd(e, phi) !== 1n) continue;
+    const op = document.createElement('option');
+    op.value = e; op.textContent = e;
+    eSel.appendChild(op);
+    if (firstValid === null) firstValid = e;
+  }
+  if (firstValid === null) firstValid = 3n;
+  // Try to keep current e if valid
+  if (bigGcd(rsaState.e, phi) === 1n && rsaState.e < phi) {
+    eSel.value = rsaState.e;
+  } else {
+    eSel.value = firstValid;
+    rsaState.e = firstValid;
+  }
+}
+
+function rsaRenderParams() {
+  const html = `
+    <div class="param-cell"><div class="pl-label">p (prime, secret)</div><div class="pl-value">${rsaState.p}</div></div>
+    <div class="param-cell"><div class="pl-label">q (prime, secret)</div><div class="pl-value">${rsaState.q}</div></div>
+    <div class="param-cell derived"><div class="pl-label">n = p·q</div><div class="pl-value">${rsaState.n}</div></div>
+    <div class="param-cell derived"><div class="pl-label">φ(n) = (p−1)(q−1)</div><div class="pl-value">${rsaState.phi}</div></div>
+    <div class="param-cell public"><div class="pl-label">e (public exp)</div><div class="pl-value">${rsaState.e}</div></div>
+    <div class="param-cell private"><div class="pl-label">d (private exp)</div><div class="pl-value">${rsaState.d}</div></div>
+  `;
+  el('rsa-params').innerHTML = html;
+}
+
+function rsaRenderEucTable() {
+  const phi = rsaState.phi;
+  const e = rsaState.e;
+  const tbl = el('rsa-euc');
+  let html = `<thead><tr><th>step</th><th>q</th><th>r</th><th>s</th><th>t</th></tr></thead><tbody>`;
+  rsaState.eucSteps.forEach((s, i) => {
+    const isFinal = i === rsaState.eucSteps.length - 1;
+    html += `<tr${isFinal ? ' class="final"' : ''}><td>${i}</td><td>${s.q === null ? '—' : s.q}</td><td>${s.r}</td><td>${s.s}</td><td>${s.t}</td></tr>`;
+  });
+  html += '</tbody>';
+  tbl.innerHTML = html;
+  setHTML('rsa-d-result', `So <span class="op">e·s + φ(n)·t = gcd</span> ⇒ <span class="to">${e}·${rsaState.eucSteps[rsaState.eucSteps.length-1].s} ≡ 1 (mod ${phi})</span>, giving <span class="to">d = ${rsaState.d}</span>`);
+}
+
+function rsaErr(msg) {
+  const e = el('rsa-err');
+  if (!msg) { e.classList.remove('shown'); return; }
+  e.textContent = msg; e.classList.add('shown');
+}
+
+function rsaGenerate_() {
+  const p = BigInt(el('rsa-p').value);
+  const q = BigInt(el('rsa-q').value);
+  const e = BigInt(el('rsa-e').value);
+  const r = rsaGenerate(p, q, e);
+  if (r.err) { rsaErr(r.err); return; }
+  rsaErr('');
+  Object.assign(rsaState, r);
+  rsaRenderParams();
+  rsaRenderEucTable();
+  rsaPopulateESelector();
+}
+
+function rsaPSwitched() {
+  rsaState.p = BigInt(el('rsa-p').value);
+  rsaPopulateESelector();
+}
+function rsaQSwitched() {
+  rsaState.q = BigInt(el('rsa-q').value);
+  rsaPopulateESelector();
+}
+
+function setupRsaModes() {
+  el('rsa-modes').addEventListener('click', e => {
+    if (!e.target.matches('button')) return;
+    const mode = e.target.dataset.rsaMode;
+    document.querySelectorAll('#rsa-modes button').forEach(b => b.classList.toggle('active', b === e.target));
+    document.querySelectorAll('[data-rsa-panel]').forEach(p =>
+      p.classList.toggle('active', p.dataset.rsaPanel === mode));
+  });
+}
+
+function setupEcdhModes() {
+  el('ecdh-modes').addEventListener('click', e => {
+    if (!e.target.matches('button')) return;
+    const mode = e.target.dataset.ecdhMode;
+    document.querySelectorAll('#ecdh-modes button').forEach(b => b.classList.toggle('active', b === e.target));
+    document.querySelectorAll('[data-ecdh-panel]').forEach(p =>
+      p.classList.toggle('active', p.dataset.ecdhPanel === mode));
+  });
+}
+
+/* RSA Encrypt / Decrypt step controllers */
+
+function rsaRenderModpowBits(containerId, bits, cursorBitIdx, doneIdx) {
+  const c = el(containerId);
+  c.innerHTML = '';
+  for (let i = 0; i < bits.length; i++) {
+    const span = document.createElement('span');
+    span.className = 'modpow-bit ' + (bits[i] === '1' ? 'one' : 'zero');
+    if (i === cursorBitIdx) span.classList.add('active');
+    if (i < doneIdx) span.classList.add('done');
+    span.textContent = bits[i];
+    c.appendChild(span);
+  }
+}
+
+function rsaRenderModpowTrace(prefix, traceObj) {
+  const t = traceObj.trace;
+  const cursor = traceObj.cursor;
+  const step = t[cursor];
+  const formulaEl = el(prefix + '-formula-current');
+  const accEl = el(prefix + '-acc');
+  const counter = el(prefix + '-counter');
+  const headerFormula = el(prefix === 'rsa-enc' ? 'rsa-enc-formula' : 'rsa-dec-formula');
+  if (headerFormula) headerFormula.textContent = `${traceObj.base}^${traceObj.exp} mod ${traceObj.mod}`;
+
+  if (!step) return;
+
+  // Update bits
+  let activeBitIdx = step.bitIdx;
+  let doneBitIdx = step.bitIdx;
+  if (step.phase === 'multiply') {
+    activeBitIdx = step.bitIdx;
+    doneBitIdx = step.bitIdx;
+  }
+  // Find latest "done" bit (one before current cursor's bitIdx for active)
+  let bestDone = -1;
+  for (let i = 0; i < cursor; i++) bestDone = Math.max(bestDone, t[i].bitIdx);
+  rsaRenderModpowBits(prefix + '-bits', traceObj.bits, activeBitIdx, bestDone === -1 ? -1 : bestDone);
+
+  if (step.phase === 'init') {
+    formulaEl.innerHTML = `<span class="from">starting state</span>`;
+  } else if (step.phase === 'square') {
+    formulaEl.innerHTML = `<span class="op">SQUARE</span> · <span class="from">${step.prev}² mod ${traceObj.mod}</span> = <span class="to">${step.acc}</span>  <span class="from">(processing bit ${step.bitIdx + 1} of ${traceObj.bits.length}: '${step.bit}')</span>`;
+  } else if (step.phase === 'multiply') {
+    formulaEl.innerHTML = `<span class="op">MULTIPLY</span> · <span class="from">${step.prev} × ${traceObj.base} mod ${traceObj.mod}</span> = <span class="to">${step.acc}</span>  <span class="from">(bit was '1', so we multiply)</span>`;
+  }
+  accEl.innerHTML = `acc = <span class="to">${step.acc}</span>`;
+  counter.textContent = `step ${cursor} of ${t.length - 1}`;
+
+  el(prefix + '-prev').disabled = cursor === 0;
+  el(prefix + '-next').disabled = cursor >= t.length - 1;
+  el(prefix + '-end').disabled = cursor >= t.length - 1;
+  el(prefix + '-step-counter').textContent = `STEP ${cursor}/${t.length - 1}`;
+}
+
+function rsaSetupTraceControls(prefix, traceObj) {
+  el(prefix + '-prev').addEventListener('click', () => {
+    if (traceObj.cursor > 0) { traceObj.cursor--; rsaRenderModpowTrace(prefix, traceObj); }
+  });
+  el(prefix + '-next').addEventListener('click', () => {
+    if (traceObj.cursor < traceObj.trace.length - 1) { traceObj.cursor++; rsaRenderModpowTrace(prefix, traceObj); }
+  });
+  el(prefix + '-end').addEventListener('click', () => {
+    traceObj.cursor = traceObj.trace.length - 1;
+    rsaRenderModpowTrace(prefix, traceObj);
+  });
+  el(prefix + '-reset').addEventListener('click', () => {
+    traceObj.cursor = 0; rsaRenderModpowTrace(prefix, traceObj);
+  });
+}
+
+function rsaDoEncrypt() {
+  const m = BigInt(el('rsa-m').value);
+  if (m >= rsaState.n) { rsaErr(`m must be less than n (${rsaState.n})`); return; }
+  rsaErr('');
+  const t = modPowTraced(m, rsaState.e, rsaState.n);
+  rsaEncTrace.trace = t.trace;
+  rsaEncTrace.cursor = 0;
+  rsaEncTrace.bits = t.bits;
+  rsaEncTrace.base = m;
+  rsaEncTrace.exp = rsaState.e;
+  rsaEncTrace.mod = rsaState.n;
+  rsaRenderModpowTrace('rsa-enc', rsaEncTrace);
+  el('rsa-c').value = String(t.result);
+  // Auto-fill verify defaults so the round-trip works
+  el('rsa-verify-m').value = String(m);
+}
+
+function rsaDoDecrypt() {
+  const c = BigInt(el('rsa-c').value);
+  if (c >= rsaState.n) { rsaErr(`c must be less than n (${rsaState.n})`); return; }
+  rsaErr('');
+  const t = modPowTraced(c, rsaState.d, rsaState.n);
+  rsaDecTrace.trace = t.trace;
+  rsaDecTrace.cursor = 0;
+  rsaDecTrace.bits = t.bits;
+  rsaDecTrace.base = c;
+  rsaDecTrace.exp = rsaState.d;
+  rsaDecTrace.mod = rsaState.n;
+  rsaRenderModpowTrace('rsa-dec', rsaDecTrace);
+}
+
+function rsaDoSign() {
+  const m = BigInt(el('rsa-sign-m').value);
+  if (m >= rsaState.n) { rsaErr(`m must be less than n (${rsaState.n})`); return; }
+  rsaErr('');
+  const s = modPow(m, rsaState.d, rsaState.n);
+  setHTML('rsa-sign-out', `<span class="from">m^d mod n</span> = <span class="from">${m}^${rsaState.d} mod ${rsaState.n}</span> = <span class="to">${s}</span>`);
+  setText('rsa-sign-result', `s = ${s}`);
+  el('rsa-verify-s').value = String(s);
+  el('rsa-verify-m').value = String(m);
+}
+
+function rsaDoVerify() {
+  const s = BigInt(el('rsa-verify-s').value);
+  const claimed = BigInt(el('rsa-verify-m').value);
+  if (s >= rsaState.n) { rsaErr(`s must be less than n (${rsaState.n})`); return; }
+  rsaErr('');
+  const m2 = modPow(s, rsaState.e, rsaState.n);
+  const ok = m2 === claimed;
+  setHTML('rsa-verify-out',
+    `<span class="from">s^e mod n</span> = <span class="from">${s}^${rsaState.e} mod ${rsaState.n}</span> = <span class="to">${m2}</span><br>` +
+    `<span class="from">claimed m</span> = <span class="to">${claimed}</span><br>` +
+    `<span class="op">${ok ? '✓ MATCH — signature valid' : '✗ MISMATCH — signature invalid'}</span>`);
+  setText('rsa-verify-result', ok ? 'VALID' : 'INVALID');
+}
+
+/* ============================================================
+   ECDH — UI: curve grid (SVG), point addition, scalar mult, DH
+   ============================================================ */
+
+const allCurvePoints = enumerateCurve(); // includes all (x,y) — 18 finite + we treat O separately
+const ecMultBaseGenerator = CURVE.G;
+const generatorMultiples = [];
+for (let i = 1n; i <= 19n; i++) generatorMultiples.push({ k: i, P: ecScalarMult(i, CURVE.G) });
+
+function ecdhRenderAllPoints() {
+  const txt = allCurvePoints.map(P => `(${P.x}, ${P.y})`).join('  ');
+  setHTML('curve-all-points', txt + '  &nbsp;·&nbsp; 𝒪');
+}
+
+function svgCellSize() { return { size: 22, pad: 24 }; } // for 17x17 grid in 420x420 svg
+
+function svgPointXY(x, y) {
+  const { size, pad } = svgCellSize();
+  return { cx: pad + Number(x) * size, cy: 420 - pad - Number(y) * size };
+}
+
+function buildCurveSvg(svgEl, opts = {}) {
+  const { size, pad } = svgCellSize();
+  svgEl.innerHTML = '';
+  // Grid lines
+  for (let i = 0; i <= 16; i++) {
+    const x = pad + i * size;
+    const y = 420 - pad - i * size;
+    svgEl.insertAdjacentHTML('beforeend',
+      `<line class="grid-line" x1="${x}" y1="${pad}" x2="${x}" y2="${420 - pad}" />` +
+      `<line class="grid-line" x1="${pad}" y1="${y}" x2="${420 - pad}" y2="${y}" />`);
+  }
+  // Axes
+  svgEl.insertAdjacentHTML('beforeend',
+    `<line class="grid-axis" x1="${pad}" y1="${420 - pad}" x2="${420 - pad}" y2="${420 - pad}" />` +
+    `<line class="grid-axis" x1="${pad}" y1="${pad}" x2="${pad}" y2="${420 - pad}" />`);
+  // Tick labels (every 4)
+  for (let i = 0; i <= 16; i += 4) {
+    const x = pad + i * size;
+    const y = 420 - pad - i * size;
+    svgEl.insertAdjacentHTML('beforeend',
+      `<text class="axis-label" x="${x - 4}" y="${420 - pad + 14}">${i}</text>` +
+      `<text class="axis-label" x="${pad - 16}" y="${y + 4}">${i}</text>`);
+  }
+  // Axis names
+  svgEl.insertAdjacentHTML('beforeend',
+    `<text class="axis-label" x="${420 - pad - 8}" y="${420 - pad + 14}">x</text>` +
+    `<text class="axis-label" x="${pad - 16}" y="${pad + 6}">y</text>`);
+}
+
+function placePointMarker(svgEl, P, opts = {}) {
+  if (P === null) return;
+  const { cx, cy } = svgPointXY(P.x, P.y);
+  const cls = opts.cls || 'pt';
+  const labelText = opts.label || `(${P.x},${P.y})`;
+  svgEl.insertAdjacentHTML('beforeend',
+    `<circle class="${cls}" cx="${cx}" cy="${cy}" r="${opts.r || 6}" data-x="${P.x}" data-y="${P.y}"></circle>`);
+  if (opts.label) {
+    svgEl.insertAdjacentHTML('beforeend',
+      `<text class="pt-label" x="${cx + 9}" y="${cy + 4}">${labelText}</text>`);
+  }
+}
+
+function renderMainCurve() {
+  const svgEl = el('curve-svg');
+  buildCurveSvg(svgEl);
+  for (const P of allCurvePoints) {
+    const isGen = P.x === CURVE.G.x && P.y === CURVE.G.y;
+    placePointMarker(svgEl, P, { cls: 'pt' + (isGen ? ' gen' : ''), label: isGen ? 'G' : '' });
+  }
+}
+
+/* ----- Point addition mode ----- */
+
+function ecPopulatePointSelectors() {
+  const optsHtml = ['<option value="">G (generator)</option>']
+    .concat(allCurvePoints.map(P => `<option value="${P.x},${P.y}">(${P.x}, ${P.y})</option>`));
+  ['ec-add-p', 'ec-add-q'].forEach(id => {
+    const sel = el(id);
+    sel.innerHTML = optsHtml.join('');
+  });
+  el('ec-add-p').value = `${CURVE.G.x},${CURVE.G.y}`;
+  el('ec-add-q').value = `${(2n*CURVE.G.x % CURVE.p)},${(2n*CURVE.G.y % CURVE.p)}`; // best-effort default; will be reset below
+  el('ec-add-q').value = '6,3'; // 2G
+}
+
+function pointFromSelectorValue(v) {
+  const [x, y] = v.split(',').map(s => BigInt(s));
+  return { x, y };
+}
+
+function ecDoAdd() {
+  const P = pointFromSelectorValue(el('ec-add-p').value);
+  const Q = pointFromSelectorValue(el('ec-add-q').value);
+  const tr = ecAddTraced(P, Q);
+  setHTML('ec-add-step1', tr.lambdaFormula || tr.note);
+  if (tr.result === null) {
+    setHTML('ec-add-step2', '');
+    setHTML('ec-add-step3', `<span class="op">result = 𝒪 (point at infinity)</span>`);
+    setText('ec-add-result', '𝒪');
+  } else {
+    setHTML('ec-add-step2', tr.xRFormula);
+    setHTML('ec-add-step3', `<span class="op">${tr.yRFormula}</span><br>R = (${tr.result.x}, ${tr.result.y})`);
+    setText('ec-add-result', `R = (${tr.result.x}, ${tr.result.y})`);
+  }
+}
+
+/* ----- Scalar mult mode ----- */
+
+const ecMultState = { sequence: [], cursor: 0 };
+
+function ecRenderMultSequence() {
+  const c = el('ec-mult-sequence');
+  c.innerHTML = '';
+  for (let i = 0; i < ecMultState.sequence.length; i++) {
+    const s = ecMultState.sequence[i];
+    const div = document.createElement('div');
+    div.className = 'kg-step';
+    if (i < ecMultState.cursor) div.classList.add('done');
+    if (i === ecMultState.cursor) div.classList.add('active');
+    div.textContent = `${s.k}G = ${pointStr(s.point)}`;
+    c.appendChild(div);
+  }
+  const cur = ecMultState.sequence[ecMultState.cursor];
+  if (cur) {
+    setHTML('ec-mult-current', `<span class="op">${cur.k}G</span> = <span class="to">${pointStr(cur.point)}</span>`);
+  }
+  setText('ec-mult-counter', `step ${ecMultState.cursor + 1} of ${ecMultState.sequence.length}`);
+  el('ec-mult-prev').disabled = ecMultState.cursor === 0;
+  el('ec-mult-next').disabled = ecMultState.cursor >= ecMultState.sequence.length - 1;
+  el('ec-mult-end').disabled = ecMultState.cursor >= ecMultState.sequence.length - 1;
+  setText('ec-mult-result', `kG = ${pointStr(ecMultState.sequence[ecMultState.sequence.length - 1].point)}`);
+}
+
+function ecDoMult() {
+  const k = BigInt(el('ec-mult-k').value);
+  if (k < 1n || k > 19n) { return; }
+  ecMultState.sequence = ecScalarMultRepeatedAdd(k, CURVE.G);
+  ecMultState.cursor = 0;
+  ecRenderMultSequence();
+}
+
+/* ----- Diffie-Hellman mode ----- */
+
+function dhRun() {
+  const a = BigInt(el('dh-a').value);
+  const b = BigInt(el('dh-b').value);
+  if (a < 1n || a > 18n || b < 1n || b > 18n) return;
+  const A = ecScalarMult(a, CURVE.G);
+  const B = ecScalarMult(b, CURVE.G);
+  const sharedFromAlice = A === null ? null : ecScalarMult(b, A); // Bob computes b·A
+  const sharedFromBob   = B === null ? null : ecScalarMult(a, B); // Alice computes a·B
+
+  setText('dh-alice-a', String(a));
+  setText('dh-alice-A', pointStr(A));
+  setText('dh-alice-shared', pointStr(sharedFromBob)); // Alice computes a·B
+  setText('dh-bob-b', String(b));
+  setText('dh-bob-B', pointStr(B));
+  setText('dh-bob-shared', pointStr(sharedFromAlice)); // Bob computes b·A
+  setText('dh-public-A', pointStr(A));
+  setText('dh-public-B', pointStr(B));
+  setText('dh-shared-val', pointStr(sharedFromAlice));
+
+  // Render curve with markers
+  const svgEl = el('dh-curve');
+  buildCurveSvg(svgEl);
+  for (const P of allCurvePoints) {
+    const isG = P.x === CURVE.G.x && P.y === CURVE.G.y;
+    const isA = A !== null && P.x === A.x && P.y === A.y;
+    const isB = B !== null && P.x === B.x && P.y === B.y;
+    const isShared = sharedFromAlice !== null && P.x === sharedFromAlice.x && P.y === sharedFromAlice.y;
+    let cls = 'pt';
+    let label = '';
+    if (isShared) { cls = 'pt shared'; label = 'abG'; }
+    else if (isA) { cls = 'pt alice'; label = 'A'; }
+    else if (isB) { cls = 'pt bob'; label = 'B'; }
+    else if (isG) { cls = 'pt gen'; label = 'G'; }
+    placePointMarker(svgEl, P, { cls, label });
+  }
+}
+
+function dhRandomize() {
+  el('dh-a').value = String(1 + Math.floor(Math.random() * 18));
+  el('dh-b').value = String(1 + Math.floor(Math.random() * 18));
+  dhRun();
+}
+
+/* ============================================================
+   STEP CONTROLS for scalar mult
+   ============================================================ */
+
+function setupEcMultControls() {
+  el('ec-mult-prev').addEventListener('click', () => {
+    if (ecMultState.cursor > 0) { ecMultState.cursor--; ecRenderMultSequence(); }
+  });
+  el('ec-mult-next').addEventListener('click', () => {
+    if (ecMultState.cursor < ecMultState.sequence.length - 1) { ecMultState.cursor++; ecRenderMultSequence(); }
+  });
+  el('ec-mult-end').addEventListener('click', () => {
+    ecMultState.cursor = ecMultState.sequence.length - 1; ecRenderMultSequence();
+  });
+  el('ec-mult-reset').addEventListener('click', () => {
+    ecMultState.cursor = 0; ecRenderMultSequence();
+  });
+}
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+
+document.addEventListener('DOMContentLoaded', () => {
+  // RSA setup
+  rsaPopulatePrimeSelectors();
+  el('rsa-p').addEventListener('change', rsaPSwitched);
+  el('rsa-q').addEventListener('change', rsaQSwitched);
+  rsaPopulateESelector();
+  rsaGenerate_(); // initial keypair
+
+  el('rsa-gen').addEventListener('click', rsaGenerate_);
+  el('rsa-do-encrypt').addEventListener('click', rsaDoEncrypt);
+  el('rsa-do-decrypt').addEventListener('click', rsaDoDecrypt);
+  el('rsa-do-sign').addEventListener('click', rsaDoSign);
+  el('rsa-do-verify').addEventListener('click', rsaDoVerify);
+  setupRsaModes();
+  rsaSetupTraceControls('rsa-enc', rsaEncTrace);
+  rsaSetupTraceControls('rsa-dec', rsaDecTrace);
+  rsaDoEncrypt();
+  rsaDoSign();
+
+  // ECDH setup
+  setupEcdhModes();
+  ecdhRenderAllPoints();
+  renderMainCurve();
+  ecPopulatePointSelectors();
+  el('ec-do-add').addEventListener('click', ecDoAdd);
+  ecDoAdd();
+
+  setupEcMultControls();
+  el('ec-do-mult').addEventListener('click', ecDoMult);
+  ecDoMult();
+
+  el('dh-run').addEventListener('click', dhRun);
+  el('dh-randomize').addEventListener('click', dhRandomize);
+  dhRun();
+});
+</script>
+
+</body>
+</html>
